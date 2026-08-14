@@ -12,6 +12,7 @@
     "electron": "^33.4.11"
   },
   "dependencies": {
-    "msedge-tts": "^2.0.7"
+    "msedge-tts": "^2.0.7",
+    "vosk-browser": "^0.0.8"
   }
 }

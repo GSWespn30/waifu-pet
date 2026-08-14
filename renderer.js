@@ -12,6 +12,8 @@
   const btnKey = document.getElementById('btn-key');
   const btnClose = document.getElementById('btn-close');
   const btnVoice = document.getElementById('btn-voice');
+  const btnMic = document.getElementById('btn-mic');
+  const btnAutoLaunch = document.getElementById('btn-autolaunch');
 
   const conversation = [];
   let voiceEnabled = true; // 语音开关
@@ -77,12 +79,20 @@
   function buildFrameCache() {
     if (!sheet.complete || !sheet.naturalWidth) return;
     frameCache = {};
-    const scale = Math.min(cssW / CELL_W, cssH / CELL_H) * 0.9;
+    // 固定角色显示宽度约 210px（保持合适大小），高度按比例
+    const scale = 210 / CELL_W;
     dispW = Math.round(CELL_W * scale);
     dispH = Math.round(CELL_H * scale);
-    dispX = Math.round((cssW - dispW) / 2);
-    // 角色顶部对齐（留少量上边距），把底部空间让给聊天面板
-    dispY = 6;
+    dispX = 6;  // 角色靠左
+    // 角色顶部留出空间（给聊天框浮在脑袋上方），底部留给工具栏
+    dispY = 44;
+
+    // 动态把工具栏贴到角色脚底，并水平对齐角色中心
+    const toolbar = document.getElementById('toolbar');
+    if (toolbar) {
+      toolbar.style.top = (dispY + dispH + 6) + 'px';
+      toolbar.style.left = (dispX + dispW / 2) + 'px';
+    }
 
     // 需要缓存的帧：所有动画帧 + 16 个方向帧
     const needRows = [];
@@ -148,12 +158,32 @@
   };
 
   // ---------- 方向注视 ----------
+  // 只在角色精灵图「外面」的区域触发视线跟随；
+  // 鼠标在角色身上或工具栏上时不跟随。
   function setLookFromMouse(clientX, clientY) {
+    // 鼠标在工具栏上：不触发视线跟随（让用户专心操作按钮）
+    const toolbar = document.getElementById('toolbar');
+    if (toolbar) {
+      const tr = toolbar.getBoundingClientRect();
+      if (clientX >= tr.left && clientX <= tr.right && clientY >= tr.top && clientY <= tr.bottom) {
+        lookDirection = -1;
+        return;
+      }
+    }
     const rect = canvas.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    // 角色精灵图的显示区域（整个身体）：鼠标在身体上不注视
+    const inModel = x >= dispX && x <= dispX + dispW && y >= dispY && y <= dispY + dispH;
+    if (inModel) {
+      lookDirection = -1;
+      return;
+    }
+    // 以「角色头部中心」为参考点，保证上下左右四个方向范围对称
+    const cx = dispX + dispW / 2;
+    const cy = dispY + dispH * 0.22; // 头部大约在身高 22% 处
+    const dx = x - cx;
+    const dy = y - cy;
     if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
       lookDirection = -1;
       return;
@@ -193,6 +223,34 @@
     return div;
   }
 
+  // 在气泡里追加精选网页链接
+  function addSourcesBubble(sources) {
+    if (!sources || !sources.length) return;
+    const div = document.createElement('div');
+    div.className = 'bubble sources';
+    const title = document.createElement('div');
+    title.className = 'sources-title';
+    title.textContent = '🔗 精选来源（点击打开）';
+    div.appendChild(title);
+    sources.forEach((url, i) => {
+      const a = document.createElement('a');
+      a.className = 'source-link';
+      a.href = url;
+      // 显示序号 + 域名（短），完整 URL 放 title
+      let host = url;
+      try { host = new URL(url).hostname; } catch (_) {}
+      a.textContent = (i + 1) + '. ' + host;
+      a.title = url;
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.open(url);
+      });
+      div.appendChild(a);
+    });
+    chatBubbles.appendChild(div);
+    chatBubbles.scrollTop = chatBubbles.scrollHeight;
+  }
+
   async function sendMessage() {
     const text = chatInput.value.trim();
     if (!text) return;
@@ -208,7 +266,13 @@
       setThinking(false);
       if (res.ok) {
         conversation.push({ role: 'assistant', content: res.reply });
-        addBubble(res.reply, 'pet');
+        // 搜索模式下：回复气泡 + 来源链接气泡（链接一定可见）
+        if (res.search && res.sources && res.sources.length) {
+          addBubble(res.reply, 'pet');
+          addSourcesBubble(res.sources);
+        } else {
+          addBubble(res.reply, 'pet');
+        }
         setAnim('waving');
         setTimeout(() => setAnim('idle'), 1600);
         // 语音朗读回复（可被静音开关关闭）
@@ -273,6 +337,30 @@
     btnVoice.title = voiceEnabled ? '语音开' : '语音关';
   });
 
+  // 开机自启开关
+  let autoLaunchEnabled = false;
+  async function refreshAutoLaunch() {
+    try {
+      const r = await window.petAPI.getAutoLaunch();
+      autoLaunchEnabled = !!r.enabled;
+    } catch (_) {
+      autoLaunchEnabled = false;
+    }
+    btnAutoLaunch.textContent = autoLaunchEnabled ? '🚀' : '🛰️';
+    btnAutoLaunch.title = autoLaunchEnabled ? '已开启开机自启（点击关闭）' : '未开启开机自启（点击开启）';
+  }
+  btnAutoLaunch.addEventListener('click', async () => {
+    const r = await window.petAPI.setAutoLaunch(!autoLaunchEnabled);
+    if (r.ok) {
+      autoLaunchEnabled = r.enabled;
+      addBubble(autoLaunchEnabled ? '开机自启已开启！以后开电脑我自动出来陪你 (๑•̀ㅂ•́)و✧' : '开机自启已关闭～', 'pet');
+    } else {
+      addBubble('设置开机自启失败惹…（' + (r.error || '') + '）', 'error');
+    }
+    refreshAutoLaunch();
+  });
+  refreshAutoLaunch();
+
   // ---------- 面板显隐 ----------
   btnChat.addEventListener('click', () => {
     chatPanel.classList.toggle('hidden');
@@ -329,4 +417,129 @@
     dragging = false;
     dragStart = null;
   });
+
+  // ---------- 语音识别（vosk-browser 离线） ----------
+  let voskModel = null;         // 已加载的模型
+  let modelLoading = null;      // 加载中的 Promise（避免重复加载）
+  let recognizer = null;        // 当前识别器
+  let mediaStream = null;       // 麦克风流
+  let micAudioCtx = null;       // 录音用的 AudioContext
+  let processor = null;         // ScriptProcessor
+  let isRecording = false;
+
+  function getVoskModel() {
+    if (voskModel) return Promise.resolve(voskModel);
+    if (modelLoading) return modelLoading;
+    modelLoading = window.Vosk.createModel('assets/model.tar.gz')
+      .then((m) => { voskModel = m; return m; })
+      .finally(() => { modelLoading = null; });
+    return modelLoading;
+  }
+
+  async function startRecording() {
+    if (isRecording) return;
+    try {
+      const model = await getVoskModel();
+      recognizer = new model.KaldiRecognizer(16000);
+
+      let finalText = '';
+      let partialText = '';
+
+      recognizer.on('result', (msg) => {
+        const t = (msg && msg.result && msg.result.text) || '';
+        if (t) finalText += t;
+        if (isRecording) chatInput.value = finalText.trim();
+      });
+      recognizer.on('partialresult', (msg) => {
+        const p = (msg && msg.result && msg.result.partial) || '';
+        partialText = p;
+        if (isRecording) chatInput.value = (finalText + partialText).trim();
+      });
+
+      const audioConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        channelCount: 1,
+        sampleRate: 16000,
+      };
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: audioConstraints,
+      });
+
+      // 检测麦克风是否被系统静音
+      const track = mediaStream.getAudioTracks()[0];
+      console.log('[mic] track label:', track.label, '| muted:', track.muted, '| enabled:', track.enabled);
+      if (track.muted) {
+        addBubble('麦克风好像被系统静音了，请检查 Windows 隐私设置里的「麦克风」权限 ＞﹏＜', 'error');
+      }
+
+      micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (micAudioCtx.state === 'suspended') await micAudioCtx.resume();
+      processor = micAudioCtx.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = (event) => {
+        if (!isRecording) return;
+        try {
+          recognizer.acceptWaveform(event.inputBuffer);
+        } catch (e) {
+          console.error('acceptWaveform failed', e);
+        }
+      };
+      const source = micAudioCtx.createMediaStreamSource(mediaStream);
+      // 用一个增益为 0 的节点作为终点，让 ScriptProcessor 被激活但不回放声音
+      const silentGain = micAudioCtx.createGain();
+      silentGain.gain.value = 0;
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(micAudioCtx.destination);
+
+      isRecording = true;
+      btnMic.textContent = '🔴';
+      setAnim('waiting');
+    } catch (e) {
+      console.error('录音启动失败:', e);
+      addBubble('麦克风启动失败惹…（' + (e.message || e) + '）', 'error');
+      btnMic.textContent = '🎤';
+    }
+  }
+
+  function stopRecording() {
+    if (!isRecording) return;
+    isRecording = false;
+    btnMic.textContent = '🎤';
+    setAnim('idle');
+
+    // 断开录音链路
+    try {
+      if (processor) processor.disconnect();
+      if (micAudioCtx) micAudioCtx.close();
+      if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+    } catch (e) { /* ignore */ }
+    processor = null;
+    micAudioCtx = null;
+    mediaStream = null;
+    recognizer = null;
+
+    // 识别结果已填进输入框，若不为空则发送
+    const text = chatInput.value.trim();
+    if (text) sendMessage();
+  }
+
+  // 按住说话，松开结束
+  btnMic.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    btnMic.style.webkitAppRegion = 'no-drag';
+    // 首次加载模型给个提示
+    if (!voskModel) {
+      addBubble('正在加载语音识别模型（首次约需几秒）…', 'pet');
+    }
+    startRecording();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isRecording) stopRecording();
+  });
+
+  // 防止拖拽和录音冲突：录音按钮设为 no-drag
+  btnMic.style.webkitAppRegion = 'no-drag';
 })();

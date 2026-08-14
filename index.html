@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:;" />
   <title>DeepSeek 娘桌宠</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -24,11 +24,14 @@
   <!-- 底部工具条 -->
   <div id="toolbar">
     <button id="btn-chat" title="聊天">💬</button>
+    <button id="btn-mic" title="语音输入（按住说话）">🎤</button>
     <button id="btn-voice" title="语音开关">🔊</button>
+    <button id="btn-autolaunch" title="开机自启">🚀</button>
     <button id="btn-key" title="设置 API Key">🔑</button>
     <button id="btn-close" title="退出">✕</button>
   </div>
 
+  <script src="vendor/vosk.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

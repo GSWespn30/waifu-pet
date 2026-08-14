@@ -4,6 +4,12 @@ node_modules/
 # 敏感信息：API Key 绝不能提交
 api-key.txt
 
+# 个人隐私：记忆文件不进 git
+memory.json
+
+# 语音识别模型（42MB，太大不提交，本地保留即可）
+assets/model.tar.gz
+
 # npm 缓存与日志
 .npm-cache/
 npm-debug.log*
