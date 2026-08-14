@@ -111,11 +111,11 @@ const SYSTEM_PROMPT = `你是「DeepSeek 娘」，一只可爱的蓝发鲸鱼女
 // 根据当前是否已配置 API Key，动态告知桌宠真实状态
 function buildSystemPrompt() {
   const status = apiKey
-    ? '【内部状态】你的 API Key 已经配置好了，可以正常聊天工作。如果王炳尧问起配置/API/Key，就开心地告诉他「已经配好啦」。'
-    : '【内部状态】你的 API Key 还没配置。如果王炳尧问起配置/API/Key，就告诉他「还没有配置哦」，并提醒他点下面的 🔑 按钮填入 Key。';
+    ? '【内部状态】你的 API Key 已经配置好了，可以正常聊天工作。如果主人问起配置/API/Key，就开心地告诉他「已经配好啦」。'
+    : '【内部状态】你的 API Key 还没配置。如果主人问起配置/API/Key，就告诉他「还没有配置哦」，并提醒他点下面的 🔑 按钮填入 Key。';
   let mem = '';
   if (memory.length) {
-    mem = '\n【你对王炳尧的了解（记住这些，聊天时自然地体现，但不要刻意复述）】\n' + memory.map((m) => '- ' + m).join('\n');
+    mem = '\n【你对主人的了解（记住这些，聊天时自然地体现，但不要刻意复述）】\n' + memory.map((m) => '- ' + m).join('\n');
   }
   return SYSTEM_PROMPT + '\n' + status + mem;
 }
@@ -130,9 +130,9 @@ function isFarewell(text) {
 // 把整段聊天交给 DeepSeek 整理，提炼关键信息更新记忆
 async function consolidateMemory(messages) {
   if (!apiKey || !messages.length) return;
-  const dialog = messages.map((m) => (m.role === 'user' ? '王炳尧说：' : '你说：') + m.content).join('\n');
+  const dialog = messages.map((m) => (m.role === 'user' ? '主人说：' : '你说：') + m.content).join('\n');
 
-  const prompt = `请从下面这段对话中，提炼关于「王炳尧」的、值得长期记住的个人关键信息或习惯。
+  const prompt = `请从下面这段对话中，提炼关于「主人」的、值得长期记住的个人关键信息或习惯。
 只提炼：姓名/称呼、生日、职业/身份、兴趣爱好、生活习惯、正在进行的计划/目标、重要的日期或偏好。
 规则：
 - 如果对话里没有新的、值得记住的信息，只回复「无」
@@ -304,6 +304,15 @@ ipcMain.handle('pet:setAutoLaunch', async (_event, enabled) => {
     return { ok: true, enabled: getAutoLaunch() };
   } catch (e) {
     return { ok: false, error: String(e.message || e) };
+  }
+});
+
+// 判断本次启动是否由「开机自启」触发
+ipcMain.handle('pet:isAutoLaunch', async () => {
+  try {
+    return { auto: app.getLoginItemSettings({ path: APP_PATH, args: APP_ARGS }).wasOpenedAtLogin === true };
+  } catch (_) {
+    return { auto: false };
   }
 });
 

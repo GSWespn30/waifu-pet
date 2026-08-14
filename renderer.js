@@ -155,7 +155,30 @@
     buildFrameCache();
     requestAnimationFrame(loop);
     addBubble('嗨～我是 DeepSeek 娘，蓝发鲸鱼女仆！点 💬 聊天，拖动我移动，点我会互动 (๑•̀ㅂ•́)و✧', 'pet');
+    // 开机自启时自动播报今日热点
+    maybeAutoReport();
   };
+
+  // ---------- 开机自启自动播报热点 ----------
+  async function maybeAutoReport() {
+    try {
+      const r = await window.petAPI.isAutoLaunch();
+      if (!r || !r.auto) return; // 非自启启动，不播报
+      // 延迟几秒，等一切就绪
+      await new Promise((res) => setTimeout(res, 2500));
+      const res = await window.petAPI.chat([
+        { role: 'user', content: '帮我搜索一下今天的热点新闻，用两三句话简单说说，要简短，直接说重点。' },
+      ]);
+      if (res.ok && res.reply) {
+        addBubble('📰 今日热点：\n' + res.reply, 'pet');
+        setAnim('waving');
+        setTimeout(() => setAnim('idle'), 1600);
+        if (voiceEnabled) playSpeech(res.reply);
+      }
+    } catch (_) {
+      /* 自动播报失败不影响使用 */
+    }
+  }
 
   // ---------- 方向注视 ----------
   // 只在角色精灵图「外面」的区域触发视线跟随；
