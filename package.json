@@ -1,0 +1,21 @@
+{
+  "name": "waifu-pet",
+  "version": "0.1.0",
+  "description": "二次元美少女桌宠 - Electron + Live2D + DeepSeek",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "you",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^43.4.0"
+  },
+  "dependencies": {
+    "live2d-widget-model-haru": "^1.0.5",
+    "live2d-widget-model-shizuku": "^1.0.5",
+    "msedge-tts": "^2.0.7",
+    "pixi-live2d-display": "^0.4.0",
+    "pixi.js": "^6.5.10"
+  }
+}
